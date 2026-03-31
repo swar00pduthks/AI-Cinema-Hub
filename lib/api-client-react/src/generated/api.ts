@@ -17,11 +17,17 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AdminListContentParams,
+  AdminStats,
   ContentItem,
   CreateContentRequest,
   CreateEpisodeRequest,
   Episode,
   ErrorResponse,
+  GenerateImageRequest,
+  GenerateMetadataRequest,
+  GeneratedImage,
+  GeneratedMetadata,
   Genre,
   GenreStat,
   GetNewReleasesParams,
@@ -30,6 +36,7 @@ import type {
   ListContentParams,
   ListEpisodesParams,
   PlatformStats,
+  RejectContentRequest,
   TypeStat,
   UpdateContentRequest,
 } from "./api.schemas";
@@ -44,7 +51,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -120,7 +126,7 @@ export function useHealthCheck<
 }
 
 /**
- * @summary List all content
+ * @summary List content (approved only for consumers)
  */
 export const getListContentUrl = (params?: ListContentParams) => {
   const normalizedParams = new URLSearchParams();
@@ -187,7 +193,7 @@ export type ListContentQueryResult = NonNullable<
 export type ListContentQueryError = ErrorType<unknown>;
 
 /**
- * @summary List all content
+ * @summary List content (approved only for consumers)
  */
 
 export function useListContent<
@@ -214,7 +220,7 @@ export function useListContent<
 }
 
 /**
- * @summary Create new content
+ * @summary Create new content (starts as pending review)
  */
 export const getCreateContentUrl = () => {
   return `/api/content`;
@@ -277,7 +283,7 @@ export type CreateContentMutationBody = BodyType<CreateContentRequest>;
 export type CreateContentMutationError = ErrorType<unknown>;
 
 /**
- * @summary Create new content
+ * @summary Create new content (starts as pending review)
  */
 export const useCreateContent = <
   TError = ErrorType<unknown>,
@@ -558,7 +564,7 @@ export const useDeleteContent = <
 };
 
 /**
- * @summary Get featured content for hero banner
+ * @summary Get featured approved content for hero banner
  */
 export const getGetFeaturedContentUrl = () => {
   return `/api/content/featured`;
@@ -609,7 +615,7 @@ export type GetFeaturedContentQueryResult = NonNullable<
 export type GetFeaturedContentQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get featured content for hero banner
+ * @summary Get featured approved content for hero banner
  */
 
 export function useGetFeaturedContent<
@@ -633,7 +639,7 @@ export function useGetFeaturedContent<
 }
 
 /**
- * @summary Get trending content
+ * @summary Get trending approved content
  */
 export const getGetTrendingContentUrl = (params?: GetTrendingContentParams) => {
   const normalizedParams = new URLSearchParams();
@@ -703,7 +709,7 @@ export type GetTrendingContentQueryResult = NonNullable<
 export type GetTrendingContentQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get trending content
+ * @summary Get trending approved content
  */
 
 export function useGetTrendingContent<
@@ -730,7 +736,7 @@ export function useGetTrendingContent<
 }
 
 /**
- * @summary Get new releases
+ * @summary Get new approved releases
  */
 export const getGetNewReleasesUrl = (params?: GetNewReleasesParams) => {
   const normalizedParams = new URLSearchParams();
@@ -797,7 +803,7 @@ export type GetNewReleasesQueryResult = NonNullable<
 export type GetNewReleasesQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get new releases
+ * @summary Get new approved releases
  */
 
 export function useGetNewReleases<
@@ -815,6 +821,349 @@ export function useGetNewReleases<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetNewReleasesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Admin list - all content with any status
+ */
+export const getAdminListContentUrl = (params?: AdminListContentParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/content?${stringifiedParams}`
+    : `/api/admin/content`;
+};
+
+export const adminListContent = async (
+  params?: AdminListContentParams,
+  options?: RequestInit,
+): Promise<ContentItem[]> => {
+  return customFetch<ContentItem[]>(getAdminListContentUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAdminListContentQueryKey = (
+  params?: AdminListContentParams,
+) => {
+  return [`/api/admin/content`, ...(params ? [params] : [])] as const;
+};
+
+export const getAdminListContentQueryOptions = <
+  TData = Awaited<ReturnType<typeof adminListContent>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: AdminListContentParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof adminListContent>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getAdminListContentQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof adminListContent>>
+  > = ({ signal }) => adminListContent(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof adminListContent>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AdminListContentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof adminListContent>>
+>;
+export type AdminListContentQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Admin list - all content with any status
+ */
+
+export function useAdminListContent<
+  TData = Awaited<ReturnType<typeof adminListContent>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: AdminListContentParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof adminListContent>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAdminListContentQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Approve content for public viewing
+ */
+export const getApproveContentUrl = (id: number) => {
+  return `/api/admin/content/${id}/approve`;
+};
+
+export const approveContent = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ContentItem> => {
+  return customFetch<ContentItem>(getApproveContentUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getApproveContentMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveContent>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof approveContent>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["approveContent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof approveContent>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return approveContent(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApproveContentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof approveContent>>
+>;
+
+export type ApproveContentMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Approve content for public viewing
+ */
+export const useApproveContent = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveContent>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof approveContent>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getApproveContentMutationOptions(options));
+};
+
+/**
+ * @summary Reject content with a reason
+ */
+export const getRejectContentUrl = (id: number) => {
+  return `/api/admin/content/${id}/reject`;
+};
+
+export const rejectContent = async (
+  id: number,
+  rejectContentRequest: RejectContentRequest,
+  options?: RequestInit,
+): Promise<ContentItem> => {
+  return customFetch<ContentItem>(getRejectContentUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(rejectContentRequest),
+  });
+};
+
+export const getRejectContentMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rejectContent>>,
+    TError,
+    { id: number; data: BodyType<RejectContentRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rejectContent>>,
+  TError,
+  { id: number; data: BodyType<RejectContentRequest> },
+  TContext
+> => {
+  const mutationKey = ["rejectContent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rejectContent>>,
+    { id: number; data: BodyType<RejectContentRequest> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return rejectContent(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RejectContentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rejectContent>>
+>;
+export type RejectContentMutationBody = BodyType<RejectContentRequest>;
+export type RejectContentMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Reject content with a reason
+ */
+export const useRejectContent = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rejectContent>>,
+    TError,
+    { id: number; data: BodyType<RejectContentRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof rejectContent>>,
+  TError,
+  { id: number; data: BodyType<RejectContentRequest> },
+  TContext
+> => {
+  return useMutation(getRejectContentMutationOptions(options));
+};
+
+/**
+ * @summary Get admin stats including pending counts
+ */
+export const getGetAdminStatsUrl = () => {
+  return `/api/admin/stats`;
+};
+
+export const getAdminStats = async (
+  options?: RequestInit,
+): Promise<AdminStats> => {
+  return customFetch<AdminStats>(getGetAdminStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminStatsQueryKey = () => {
+  return [`/api/admin/stats`] as const;
+};
+
+export const getGetAdminStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAdminStatsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminStats>>> = ({
+    signal,
+  }) => getAdminStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminStats>>
+>;
+export type GetAdminStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get admin stats including pending counts
+ */
+
+export function useGetAdminStats<
+  TData = Awaited<ReturnType<typeof getAdminStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminStatsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -1300,3 +1649,176 @@ export function useGetStatsByType<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Generate content metadata from a prompt using AI
+ */
+export const getGenerateContentMetadataUrl = () => {
+  return `/api/ai/generate-metadata`;
+};
+
+export const generateContentMetadata = async (
+  generateMetadataRequest: GenerateMetadataRequest,
+  options?: RequestInit,
+): Promise<GeneratedMetadata> => {
+  return customFetch<GeneratedMetadata>(getGenerateContentMetadataUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(generateMetadataRequest),
+  });
+};
+
+export const getGenerateContentMetadataMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateContentMetadata>>,
+    TError,
+    { data: BodyType<GenerateMetadataRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateContentMetadata>>,
+  TError,
+  { data: BodyType<GenerateMetadataRequest> },
+  TContext
+> => {
+  const mutationKey = ["generateContentMetadata"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateContentMetadata>>,
+    { data: BodyType<GenerateMetadataRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateContentMetadata(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateContentMetadataMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateContentMetadata>>
+>;
+export type GenerateContentMetadataMutationBody =
+  BodyType<GenerateMetadataRequest>;
+export type GenerateContentMetadataMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Generate content metadata from a prompt using AI
+ */
+export const useGenerateContentMetadata = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateContentMetadata>>,
+    TError,
+    { data: BodyType<GenerateMetadataRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateContentMetadata>>,
+  TError,
+  { data: BodyType<GenerateMetadataRequest> },
+  TContext
+> => {
+  return useMutation(getGenerateContentMetadataMutationOptions(options));
+};
+
+/**
+ * @summary Generate a thumbnail or banner image from a prompt using AI
+ */
+export const getGenerateContentImageUrl = () => {
+  return `/api/ai/generate-image`;
+};
+
+export const generateContentImage = async (
+  generateImageRequest: GenerateImageRequest,
+  options?: RequestInit,
+): Promise<GeneratedImage> => {
+  return customFetch<GeneratedImage>(getGenerateContentImageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(generateImageRequest),
+  });
+};
+
+export const getGenerateContentImageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateContentImage>>,
+    TError,
+    { data: BodyType<GenerateImageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateContentImage>>,
+  TError,
+  { data: BodyType<GenerateImageRequest> },
+  TContext
+> => {
+  const mutationKey = ["generateContentImage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateContentImage>>,
+    { data: BodyType<GenerateImageRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateContentImage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateContentImageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateContentImage>>
+>;
+export type GenerateContentImageMutationBody = BodyType<GenerateImageRequest>;
+export type GenerateContentImageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Generate a thumbnail or banner image from a prompt using AI
+ */
+export const useGenerateContentImage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateContentImage>>,
+    TError,
+    { data: BodyType<GenerateImageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateContentImage>>,
+  TError,
+  { data: BodyType<GenerateImageRequest> },
+  TContext
+> => {
+  return useMutation(getGenerateContentImageMutationOptions(options));
+};

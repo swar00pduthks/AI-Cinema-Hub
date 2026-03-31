@@ -17,13 +17,16 @@ tags:
     description: Episode operations
   - name: stats
     description: Platform stats and analytics
+  - name: moderation
+    description: Admin content moderation
+  - name: ai
+    description: AI generation endpoints
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -36,7 +39,7 @@ paths:
     get:
       operationId: listContent
       tags: [content]
-      summary: List all content
+      summary: List content (approved only for consumers)
       parameters:
         - name: type
           in: query
@@ -57,7 +60,7 @@ paths:
             type: number
       responses:
         "200":
-          description: List of content items
+          description: List of approved content items
           content:
             application/json:
               schema:
@@ -67,7 +70,7 @@ paths:
     post:
       operationId: createContent
       tags: [content]
-      summary: Create new content
+      summary: Create new content (starts as pending review)
       requestBody:
         required: true
         content:
@@ -76,7 +79,7 @@ paths:
               $ref: "#/components/schemas/CreateContentRequest"
       responses:
         "201":
-          description: Content created
+          description: Content created (pending review)
           content:
             application/json:
               schema:
@@ -147,7 +150,7 @@ paths:
     get:
       operationId: getFeaturedContent
       tags: [content]
-      summary: Get featured content for hero banner
+      summary: Get featured approved content for hero banner
       responses:
         "200":
           description: Featured content items
@@ -162,7 +165,7 @@ paths:
     get:
       operationId: getTrendingContent
       tags: [content]
-      summary: Get trending content
+      summary: Get trending approved content
       parameters:
         - name: limit
           in: query
@@ -182,7 +185,7 @@ paths:
     get:
       operationId: getNewReleases
       tags: [content]
-      summary: Get new releases
+      summary: Get new approved releases
       parameters:
         - name: limit
           in: query
@@ -197,6 +200,109 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ContentItem"
+
+  /admin/content:
+    get:
+      operationId: adminListContent
+      tags: [moderation]
+      summary: Admin list - all content with any status
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, approved, rejected]
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [movie, series, news]
+        - name: limit
+          in: query
+          schema:
+            type: number
+        - name: offset
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: All content including pending/rejected
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentItem"
+
+  /admin/content/{id}/approve:
+    post:
+      operationId: approveContent
+      tags: [moderation]
+      summary: Approve content for public viewing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Content approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentItem"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/content/{id}/reject:
+    post:
+      operationId: rejectContent
+      tags: [moderation]
+      summary: Reject content with a reason
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectContentRequest"
+      responses:
+        "200":
+          description: Content rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentItem"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [moderation]
+      summary: Get admin stats including pending counts
+      responses:
+        "200":
+          description: Admin statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
 
   /episodes:
     get:
@@ -298,6 +404,44 @@ paths:
                 items:
                   $ref: "#/components/schemas/TypeStat"
 
+  /ai/generate-metadata:
+    post:
+      operationId: generateContentMetadata
+      tags: [ai]
+      summary: Generate content metadata from a prompt using AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateMetadataRequest"
+      responses:
+        "200":
+          description: Generated metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedMetadata"
+
+  /ai/generate-image:
+    post:
+      operationId: generateContentImage
+      tags: [ai]
+      summary: Generate a thumbnail or banner image from a prompt using AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateImageRequest"
+      responses:
+        "200":
+          description: Generated image as base64
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedImage"
+
 components:
   schemas:
     HealthStatus:
@@ -354,6 +498,14 @@ components:
           type: array
           items:
             type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        rejectionReason:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
         createdAt:
           type: string
           format: date-time
@@ -373,6 +525,7 @@ components:
         - isFeatured
         - isTrending
         - viewCount
+        - status
         - createdAt
         - updatedAt
 
@@ -454,6 +607,43 @@ components:
           type: array
           items:
             type: string
+
+    RejectContentRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+        - reason
+
+    AdminStats:
+      type: object
+      properties:
+        totalContent:
+          type: number
+        totalMovies:
+          type: number
+        totalSeries:
+          type: number
+        totalNews:
+          type: number
+        totalViews:
+          type: number
+        pendingCount:
+          type: number
+        approvedCount:
+          type: number
+        rejectedCount:
+          type: number
+      required:
+        - totalContent
+        - totalMovies
+        - totalSeries
+        - totalNews
+        - totalViews
+        - pendingCount
+        - approvedCount
+        - rejectedCount
 
     Episode:
       type: object
@@ -578,3 +768,67 @@ components:
       required:
         - type
         - count
+
+    GenerateMetadataRequest:
+      type: object
+      properties:
+        prompt:
+          type: string
+        type:
+          type: string
+          enum: [movie, series, news]
+      required:
+        - prompt
+        - type
+
+    GeneratedMetadata:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        genre:
+          type: string
+        rating:
+          type: string
+        aiModel:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        thumbnailPrompt:
+          type: string
+        bannerPrompt:
+          type: string
+      required:
+        - title
+        - description
+        - genre
+        - rating
+        - aiModel
+        - tags
+        - thumbnailPrompt
+        - bannerPrompt
+
+    GenerateImageRequest:
+      type: object
+      properties:
+        prompt:
+          type: string
+        size:
+          type: string
+          enum: ["1024x1024", "512x512"]
+      required:
+        - prompt
+
+    GeneratedImage:
+      type: object
+      properties:
+        b64_json:
+          type: string
+        url:
+          type: string
+      required:
+        - b64_json

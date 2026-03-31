@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,7 +15,7 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * @summary List all content
+ * @summary List content (approved only for consumers)
  */
 export const ListContentQueryParams = zod.object({
   type: zod.enum(["movie", "series", "news"]).optional(),
@@ -42,13 +41,16 @@ export const ListContentResponseItem = zod.object({
   viewCount: zod.number(),
   aiModel: zod.string().optional(),
   tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
 export const ListContentResponse = zod.array(ListContentResponseItem);
 
 /**
- * @summary Create new content
+ * @summary Create new content (starts as pending review)
  */
 export const CreateContentBody = zod.object({
   title: zod.string(),
@@ -91,6 +93,9 @@ export const GetContentResponse = zod.object({
   viewCount: zod.number(),
   aiModel: zod.string().optional(),
   tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -136,6 +141,9 @@ export const UpdateContentResponse = zod.object({
   viewCount: zod.number(),
   aiModel: zod.string().optional(),
   tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -148,7 +156,7 @@ export const DeleteContentParams = zod.object({
 });
 
 /**
- * @summary Get featured content for hero banner
+ * @summary Get featured approved content for hero banner
  */
 export const GetFeaturedContentResponseItem = zod.object({
   id: zod.number(),
@@ -167,6 +175,9 @@ export const GetFeaturedContentResponseItem = zod.object({
   viewCount: zod.number(),
   aiModel: zod.string().optional(),
   tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -175,7 +186,7 @@ export const GetFeaturedContentResponse = zod.array(
 );
 
 /**
- * @summary Get trending content
+ * @summary Get trending approved content
  */
 export const GetTrendingContentQueryParams = zod.object({
   limit: zod.coerce.number().optional(),
@@ -198,6 +209,9 @@ export const GetTrendingContentResponseItem = zod.object({
   viewCount: zod.number(),
   aiModel: zod.string().optional(),
   tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -206,7 +220,7 @@ export const GetTrendingContentResponse = zod.array(
 );
 
 /**
- * @summary Get new releases
+ * @summary Get new approved releases
  */
 export const GetNewReleasesQueryParams = zod.object({
   limit: zod.coerce.number().optional(),
@@ -229,10 +243,128 @@ export const GetNewReleasesResponseItem = zod.object({
   viewCount: zod.number(),
   aiModel: zod.string().optional(),
   tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
 export const GetNewReleasesResponse = zod.array(GetNewReleasesResponseItem);
+
+/**
+ * @summary Admin list - all content with any status
+ */
+export const AdminListContentQueryParams = zod.object({
+  status: zod.enum(["pending", "approved", "rejected"]).optional(),
+  type: zod.enum(["movie", "series", "news"]).optional(),
+  limit: zod.coerce.number().optional(),
+  offset: zod.coerce.number().optional(),
+});
+
+export const AdminListContentResponseItem = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string(),
+  type: zod.enum(["movie", "series", "news"]),
+  genre: zod.string(),
+  thumbnailUrl: zod.string(),
+  bannerUrl: zod.string(),
+  videoUrl: zod.string().optional(),
+  releaseYear: zod.number(),
+  rating: zod.string(),
+  duration: zod.number().optional(),
+  isFeatured: zod.boolean(),
+  isTrending: zod.boolean(),
+  viewCount: zod.number(),
+  aiModel: zod.string().optional(),
+  tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const AdminListContentResponse = zod.array(AdminListContentResponseItem);
+
+/**
+ * @summary Approve content for public viewing
+ */
+export const ApproveContentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ApproveContentResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string(),
+  type: zod.enum(["movie", "series", "news"]),
+  genre: zod.string(),
+  thumbnailUrl: zod.string(),
+  bannerUrl: zod.string(),
+  videoUrl: zod.string().optional(),
+  releaseYear: zod.number(),
+  rating: zod.string(),
+  duration: zod.number().optional(),
+  isFeatured: zod.boolean(),
+  isTrending: zod.boolean(),
+  viewCount: zod.number(),
+  aiModel: zod.string().optional(),
+  tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Reject content with a reason
+ */
+export const RejectContentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const RejectContentBody = zod.object({
+  reason: zod.string(),
+});
+
+export const RejectContentResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string(),
+  type: zod.enum(["movie", "series", "news"]),
+  genre: zod.string(),
+  thumbnailUrl: zod.string(),
+  bannerUrl: zod.string(),
+  videoUrl: zod.string().optional(),
+  releaseYear: zod.number(),
+  rating: zod.string(),
+  duration: zod.number().optional(),
+  isFeatured: zod.boolean(),
+  isTrending: zod.boolean(),
+  viewCount: zod.number(),
+  aiModel: zod.string().optional(),
+  tags: zod.array(zod.string()).optional(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  rejectionReason: zod.string().optional(),
+  reviewedAt: zod.coerce.date().optional(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Get admin stats including pending counts
+ */
+export const GetAdminStatsResponse = zod.object({
+  totalContent: zod.number(),
+  totalMovies: zod.number(),
+  totalSeries: zod.number(),
+  totalNews: zod.number(),
+  totalViews: zod.number(),
+  pendingCount: zod.number(),
+  approvedCount: zod.number(),
+  rejectedCount: zod.number(),
+});
 
 /**
  * @summary List episodes for a series
@@ -311,3 +443,35 @@ export const GetStatsByTypeResponseItem = zod.object({
   count: zod.number(),
 });
 export const GetStatsByTypeResponse = zod.array(GetStatsByTypeResponseItem);
+
+/**
+ * @summary Generate content metadata from a prompt using AI
+ */
+export const GenerateContentMetadataBody = zod.object({
+  prompt: zod.string(),
+  type: zod.enum(["movie", "series", "news"]),
+});
+
+export const GenerateContentMetadataResponse = zod.object({
+  title: zod.string(),
+  description: zod.string(),
+  genre: zod.string(),
+  rating: zod.string(),
+  aiModel: zod.string(),
+  tags: zod.array(zod.string()),
+  thumbnailPrompt: zod.string(),
+  bannerPrompt: zod.string(),
+});
+
+/**
+ * @summary Generate a thumbnail or banner image from a prompt using AI
+ */
+export const GenerateContentImageBody = zod.object({
+  prompt: zod.string(),
+  size: zod.enum(["1024x1024", "512x512"]).optional(),
+});
+
+export const GenerateContentImageResponse = zod.object({
+  b64_json: zod.string(),
+  url: zod.string().optional(),
+});

@@ -5,6 +5,7 @@
  * AI Stream Platform API
  * OpenAPI spec version: 0.1.0
  */
+import type { ContentItemStatus } from "./contentItemStatus";
 import type { ContentItemType } from "./contentItemType";
 
 export interface ContentItem {
@@ -24,6 +25,9 @@ export interface ContentItem {
   viewCount: number;
   aiModel?: string;
   tags?: string[];
+  status: ContentItemStatus;
+  rejectionReason?: string;
+  reviewedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }

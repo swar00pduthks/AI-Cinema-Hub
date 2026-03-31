@@ -6,13 +6,24 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./adminListContentParams";
+export * from "./adminListContentStatus";
+export * from "./adminListContentType";
+export * from "./adminStats";
 export * from "./contentItem";
+export * from "./contentItemStatus";
 export * from "./contentItemType";
 export * from "./createContentRequest";
 export * from "./createContentRequestType";
 export * from "./createEpisodeRequest";
 export * from "./episode";
 export * from "./errorResponse";
+export * from "./generatedImage";
+export * from "./generatedMetadata";
+export * from "./generateImageRequest";
+export * from "./generateImageRequestSize";
+export * from "./generateMetadataRequest";
+export * from "./generateMetadataRequestType";
 export * from "./genre";
 export * from "./genreStat";
 export * from "./getNewReleasesParams";
@@ -22,6 +33,7 @@ export * from "./listContentParams";
 export * from "./listContentType";
 export * from "./listEpisodesParams";
 export * from "./platformStats";
+export * from "./rejectContentRequest";
 export * from "./typeStat";
 export * from "./updateContentRequest";
 export * from "./updateContentRequestType";

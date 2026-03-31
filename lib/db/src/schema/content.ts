@@ -3,6 +3,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const contentTypeEnum = pgEnum("content_type", ["movie", "series", "news"]);
+export const contentStatusEnum = pgEnum("content_status", ["pending", "approved", "rejected"]);
 
 export const contentTable = pgTable("content", {
   id: serial("id").primaryKey(),
@@ -21,6 +22,9 @@ export const contentTable = pgTable("content", {
   viewCount: integer("view_count").notNull().default(0),
   aiModel: text("ai_model"),
   tags: text("tags").array(),
+  status: contentStatusEnum("status").notNull().default("pending"),
+  rejectionReason: text("rejection_reason"),
+  reviewedAt: timestamp("reviewed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

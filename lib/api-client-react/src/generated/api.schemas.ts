@@ -22,6 +22,15 @@ export const ContentItemType = {
   news: "news",
 } as const;
 
+export type ContentItemStatus =
+  (typeof ContentItemStatus)[keyof typeof ContentItemStatus];
+
+export const ContentItemStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
 export interface ContentItem {
   id: number;
   title: string;
@@ -39,6 +48,9 @@ export interface ContentItem {
   viewCount: number;
   aiModel?: string;
   tags?: string[];
+  status: ContentItemStatus;
+  rejectionReason?: string;
+  reviewedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -95,6 +107,21 @@ export interface UpdateContentRequest {
   tags?: string[];
 }
 
+export interface RejectContentRequest {
+  reason: string;
+}
+
+export interface AdminStats {
+  totalContent: number;
+  totalMovies: number;
+  totalSeries: number;
+  totalNews: number;
+  totalViews: number;
+  pendingCount: number;
+  approvedCount: number;
+  rejectedCount: number;
+}
+
 export interface Episode {
   id: number;
   contentId: number;
@@ -146,6 +173,49 @@ export interface TypeStat {
   count: number;
 }
 
+export type GenerateMetadataRequestType =
+  (typeof GenerateMetadataRequestType)[keyof typeof GenerateMetadataRequestType];
+
+export const GenerateMetadataRequestType = {
+  movie: "movie",
+  series: "series",
+  news: "news",
+} as const;
+
+export interface GenerateMetadataRequest {
+  prompt: string;
+  type: GenerateMetadataRequestType;
+}
+
+export interface GeneratedMetadata {
+  title: string;
+  description: string;
+  genre: string;
+  rating: string;
+  aiModel: string;
+  tags: string[];
+  thumbnailPrompt: string;
+  bannerPrompt: string;
+}
+
+export type GenerateImageRequestSize =
+  (typeof GenerateImageRequestSize)[keyof typeof GenerateImageRequestSize];
+
+export const GenerateImageRequestSize = {
+  "1024x1024": "1024x1024",
+  "512x512": "512x512",
+} as const;
+
+export interface GenerateImageRequest {
+  prompt: string;
+  size?: GenerateImageRequestSize;
+}
+
+export interface GeneratedImage {
+  b64_json: string;
+  url?: string;
+}
+
 export type ListContentParams = {
   type?: ListContentType;
   genre?: string;
@@ -169,6 +239,31 @@ export type GetTrendingContentParams = {
 export type GetNewReleasesParams = {
   limit?: number;
 };
+
+export type AdminListContentParams = {
+  status?: AdminListContentStatus;
+  type?: AdminListContentType;
+  limit?: number;
+  offset?: number;
+};
+
+export type AdminListContentStatus =
+  (typeof AdminListContentStatus)[keyof typeof AdminListContentStatus];
+
+export const AdminListContentStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
+export type AdminListContentType =
+  (typeof AdminListContentType)[keyof typeof AdminListContentType];
+
+export const AdminListContentType = {
+  movie: "movie",
+  series: "series",
+  news: "news",
+} as const;
 
 export type ListEpisodesParams = {
   contentId: number;

@@ -4,12 +4,13 @@ import { eq, desc, and, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
+// Consumer-facing: only approved content
 router.get("/featured", async (req, res) => {
   try {
     const featured = await db
       .select()
       .from(contentTable)
-      .where(eq(contentTable.isFeatured, true))
+      .where(and(eq(contentTable.isFeatured, true), eq(contentTable.status, "approved")))
       .orderBy(desc(contentTable.viewCount))
       .limit(5);
     res.json(featured);
@@ -25,7 +26,7 @@ router.get("/trending", async (req, res) => {
     const trending = await db
       .select()
       .from(contentTable)
-      .where(eq(contentTable.isTrending, true))
+      .where(and(eq(contentTable.isTrending, true), eq(contentTable.status, "approved")))
       .orderBy(desc(contentTable.viewCount))
       .limit(limit);
     res.json(trending);
@@ -41,6 +42,7 @@ router.get("/new-releases", async (req, res) => {
     const newReleases = await db
       .select()
       .from(contentTable)
+      .where(eq(contentTable.status, "approved"))
       .orderBy(desc(contentTable.createdAt))
       .limit(limit);
     res.json(newReleases);
@@ -50,22 +52,22 @@ router.get("/new-releases", async (req, res) => {
   }
 });
 
+// Consumer list — approved only
 router.get("/", async (req, res) => {
   try {
     const { type, genre, limit, offset } = req.query;
-    const conditions = [];
+    const conditions = [eq(contentTable.status, "approved")];
     if (type) conditions.push(eq(contentTable.type, type as "movie" | "series" | "news"));
     if (genre) conditions.push(eq(contentTable.genre, genre as string));
 
-    const query = db
+    const items = await db
       .select()
       .from(contentTable)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .where(and(...conditions))
       .orderBy(desc(contentTable.createdAt))
       .limit(Number(limit) || 100)
       .offset(Number(offset) || 0);
 
-    const items = await query;
     res.json(items);
   } catch (err) {
     req.log.error({ err }, "Error fetching content");
@@ -73,6 +75,7 @@ router.get("/", async (req, res) => {
   }
 });
 
+// Create — always starts as pending
 router.post("/", async (req, res) => {
   try {
     const body = req.body;
@@ -93,6 +96,7 @@ router.post("/", async (req, res) => {
         isTrending: body.isTrending || false,
         aiModel: body.aiModel || null,
         tags: body.tags || null,
+        status: "pending",
       })
       .returning();
     res.status(201).json(item);
