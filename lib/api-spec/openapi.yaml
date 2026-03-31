@@ -1,15 +1,22 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI Stream Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: content
+    description: Content (movies, series, news) operations
+  - name: genres
+    description: Genre operations
+  - name: episodes
+    description: Episode operations
+  - name: stats
+    description: Platform stats and analytics
 paths:
   /healthz:
     get:
@@ -24,6 +31,273 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /content:
+    get:
+      operationId: listContent
+      tags: [content]
+      summary: List all content
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [movie, series, news]
+        - name: genre
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: number
+        - name: offset
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of content items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentItem"
+    post:
+      operationId: createContent
+      tags: [content]
+      summary: Create new content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateContentRequest"
+      responses:
+        "201":
+          description: Content created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentItem"
+
+  /content/{id}:
+    get:
+      operationId: getContent
+      tags: [content]
+      summary: Get content by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Content item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentItem"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateContent
+      tags: [content]
+      summary: Update content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateContentRequest"
+      responses:
+        "200":
+          description: Updated content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentItem"
+    delete:
+      operationId: deleteContent
+      tags: [content]
+      summary: Delete content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+      responses:
+        "204":
+          description: Deleted
+
+  /content/featured:
+    get:
+      operationId: getFeaturedContent
+      tags: [content]
+      summary: Get featured content for hero banner
+      responses:
+        "200":
+          description: Featured content items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentItem"
+
+  /content/trending:
+    get:
+      operationId: getTrendingContent
+      tags: [content]
+      summary: Get trending content
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Trending content
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentItem"
+
+  /content/new-releases:
+    get:
+      operationId: getNewReleases
+      tags: [content]
+      summary: Get new releases
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: New releases
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentItem"
+
+  /episodes:
+    get:
+      operationId: listEpisodes
+      tags: [episodes]
+      summary: List episodes for a series
+      parameters:
+        - name: contentId
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: season
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of episodes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Episode"
+    post:
+      operationId: createEpisode
+      tags: [episodes]
+      summary: Add episode to series
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEpisodeRequest"
+      responses:
+        "201":
+          description: Episode created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Episode"
+
+  /genres:
+    get:
+      operationId: listGenres
+      tags: [genres]
+      summary: List all genres
+      responses:
+        "200":
+          description: List of genres
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Genre"
+
+  /stats/platform:
+    get:
+      operationId: getPlatformStats
+      tags: [stats]
+      summary: Get platform-wide stats
+      responses:
+        "200":
+          description: Platform statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformStats"
+
+  /stats/by-genre:
+    get:
+      operationId: getStatsByGenre
+      tags: [stats]
+      summary: Get content count grouped by genre
+      responses:
+        "200":
+          description: Content counts by genre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenreStat"
+
+  /stats/by-type:
+    get:
+      operationId: getStatsByType
+      tags: [stats]
+      summary: Get content count grouped by type
+      responses:
+        "200":
+          description: Content counts by type
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TypeStat"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +308,273 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    ContentItem:
+      type: object
+      properties:
+        id:
+          type: number
+        title:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [movie, series, news]
+        genre:
+          type: string
+        thumbnailUrl:
+          type: string
+        bannerUrl:
+          type: string
+        videoUrl:
+          type: string
+        releaseYear:
+          type: number
+        rating:
+          type: string
+        duration:
+          type: number
+        isFeatured:
+          type: boolean
+        isTrending:
+          type: boolean
+        viewCount:
+          type: number
+        aiModel:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - description
+        - type
+        - genre
+        - thumbnailUrl
+        - bannerUrl
+        - releaseYear
+        - rating
+        - isFeatured
+        - isTrending
+        - viewCount
+        - createdAt
+        - updatedAt
+
+    CreateContentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [movie, series, news]
+        genre:
+          type: string
+        thumbnailUrl:
+          type: string
+        bannerUrl:
+          type: string
+        videoUrl:
+          type: string
+        releaseYear:
+          type: number
+        rating:
+          type: string
+        duration:
+          type: number
+        isFeatured:
+          type: boolean
+        isTrending:
+          type: boolean
+        aiModel:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required:
+        - title
+        - description
+        - type
+        - genre
+        - thumbnailUrl
+        - bannerUrl
+        - releaseYear
+        - rating
+
+    UpdateContentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [movie, series, news]
+        genre:
+          type: string
+        thumbnailUrl:
+          type: string
+        bannerUrl:
+          type: string
+        videoUrl:
+          type: string
+        releaseYear:
+          type: number
+        rating:
+          type: string
+        duration:
+          type: number
+        isFeatured:
+          type: boolean
+        isTrending:
+          type: boolean
+        aiModel:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+
+    Episode:
+      type: object
+      properties:
+        id:
+          type: number
+        contentId:
+          type: number
+        season:
+          type: number
+        episodeNumber:
+          type: number
+        title:
+          type: string
+        description:
+          type: string
+        thumbnailUrl:
+          type: string
+        videoUrl:
+          type: string
+        duration:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - contentId
+        - season
+        - episodeNumber
+        - title
+        - description
+        - createdAt
+
+    CreateEpisodeRequest:
+      type: object
+      properties:
+        contentId:
+          type: number
+        season:
+          type: number
+        episodeNumber:
+          type: number
+        title:
+          type: string
+        description:
+          type: string
+        thumbnailUrl:
+          type: string
+        videoUrl:
+          type: string
+        duration:
+          type: number
+      required:
+        - contentId
+        - season
+        - episodeNumber
+        - title
+        - description
+
+    Genre:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        slug:
+          type: string
+        contentCount:
+          type: number
+      required:
+        - id
+        - name
+        - slug
+        - contentCount
+
+    PlatformStats:
+      type: object
+      properties:
+        totalContent:
+          type: number
+        totalMovies:
+          type: number
+        totalSeries:
+          type: number
+        totalNews:
+          type: number
+        totalViews:
+          type: number
+        featuredCount:
+          type: number
+        trendingCount:
+          type: number
+      required:
+        - totalContent
+        - totalMovies
+        - totalSeries
+        - totalNews
+        - totalViews
+        - featuredCount
+        - trendingCount
+
+    GenreStat:
+      type: object
+      properties:
+        genre:
+          type: string
+        count:
+          type: number
+      required:
+        - genre
+        - count
+
+    TypeStat:
+      type: object
+      properties:
+        type:
+          type: string
+        count:
+          type: number
+      required:
+        - type
+        - count
